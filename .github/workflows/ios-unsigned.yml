@@ -1,0 +1,67 @@
+name: ios-unsigned
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PATCH_URL: https://aka.doubaocdn.com/s/IdO5Gk4Ja9
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Fetch upstream and apply patch
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/graphicsprocessingunit/Coda.git app
+          curl -L --retry 5 -o coda-netease.patch "$PATCH_URL"
+          cd app
+          git apply -v ../coda-netease.patch
+          git diff --stat || true
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          cd app
+          npm install --no-audit --no-fund
+
+      - name: Build unsigned IPA
+        id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          cd app
+          bash scripts/build-ipa.sh 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          ls -la build || true
+
+      - name: Publish artifacts
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -x
+          TAG="run-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" --title "$TAG" --notes "automated unsigned iOS build" || true
+          if [ -f build.log ]; then
+            tail -c 400000 build.log > build-tail.log || cp build.log build-tail.log
+            gh release upload "$TAG" build-tail.log --clobber || true
+          fi
+          IPA=$(ls app/build/*.ipa 2>/dev/null | head -1 || true)
+          if [ -n "${IPA:-}" ]; then
+            gh release upload "$TAG" "$IPA" --clobber || true
+            echo "IPA=$IPA"
+          else
+            echo "NO_IPA"
+          fi
