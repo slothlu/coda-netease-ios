@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 env:
-  PATCH_URL: https://aka.doubaocdn.com/s/VPM07mmhF5
+  PATCH_URL: https://aka.doubaocdn.com/s/XAtsORT8RM
   LC_ALL: en_US.UTF-8
   LANG: en_US.UTF-8
 
