@@ -43,7 +43,8 @@ jobs:
         run: |
           set -o pipefail
           cd app
-          bash scripts/build-ipa.sh 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          (bash scripts/build-ipa.sh; echo "EXIT_CODE=$?") > "$GITHUB_WORKSPACE/build.log" 2>&1
+          tail -n 40 "$GITHUB_WORKSPACE/build.log" || true
           ls -la build || true
 
       - name: Publish artifacts
@@ -54,13 +55,15 @@ jobs:
           set -x
           TAG="run-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" --title "$TAG" --notes "automated unsigned iOS build" || true
-          if [ -f build.log ]; then
-            tail -c 400000 build.log > build-tail.log || cp build.log build-tail.log
+          IPA=$(ls app/build/*.ipa 2>/dev/null | head -1 || true)
+          if [ -f "$GITHUB_WORKSPACE/build.log" ]; then
+            tail -n 80 "$GITHUB_WORKSPACE/build.log" > /tmp/notes.md || true
+            gh release edit "$TAG" --notes-file /tmp/notes.md || true
+            cp "$GITHUB_WORKSPACE/build.log" build-tail.log
             gh release upload "$TAG" build-tail.log --clobber || true
           fi
-          IPA=$(ls app/build/*.ipa 2>/dev/null | head -1 || true)
           if [ -n "${IPA:-}" ]; then
-            gh release upload "$TAG" "$IPA" --clobber || true
+            gh release upload "$TAG" "$IPA" --clobber
             echo "IPA=$IPA"
           else
             echo "NO_IPA"
