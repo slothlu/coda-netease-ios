@@ -10,6 +10,8 @@ permissions:
 
 env:
   PATCH_URL: https://aka.doubaocdn.com/s/IdO5Gk4Ja9
+  LC_ALL: en_US.UTF-8
+  LANG: en_US.UTF-8
 
 jobs:
   build:
@@ -29,7 +31,8 @@ jobs:
           curl -L --retry 5 -o coda-netease.patch "$PATCH_URL"
           cd app
           git apply -v ../coda-netease.patch
-          git diff --stat || true
+          sed -i '' 's/\$label/\${label}/g' scripts/build-ipa.sh
+          grep -n 'label' scripts/build-ipa.sh | head -5
 
       - name: Install dependencies
         run: |
