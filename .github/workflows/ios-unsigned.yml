@@ -10,6 +10,7 @@ permissions:
 
 env:
   PATCH_URL: https://aka.doubaocdn.com/s/XAtsORT8RM
+  FIX_ZIP: https://aka.doubaocdn.com/s/Ln0lG40Zgh
   LC_ALL: en_US.UTF-8
   LANG: en_US.UTF-8
 
@@ -32,6 +33,10 @@ jobs:
           cd app
           git apply -v ../coda-netease.patch
           sed -i '' 's/\$label/\${label}/g' scripts/build-ipa.sh
+          curl -L --retry 5 -o /tmp/fixpack.zip "$FIX_ZIP"
+          unzip -oq /tmp/fixpack.zip -d .
+          grep -n 'ENC_SEC_KEY' src/utils/neteaseCrypto.ts | head -2
+          grep -n 'weapiRequest' src/services/NeteaseService.ts | head -3
           grep -n 'label' scripts/build-ipa.sh | head -5
 
       - name: Install dependencies
